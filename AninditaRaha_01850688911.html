@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RCM Closed Encounters — Import Gap Analysis | Augmedix</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: #e2e0d8;
+    --border2: #cccac0;
+    --text: #1a1916;
+    --text2: #6b6960;
+    --text3: #9e9c93;
+    --red: #c0392b;
+    --red-bg: #fdf0ee;
+    --red-border: #f5c2bb;
+    --amber: #b8600a;
+    --amber-bg: #fdf4e7;
+    --amber-border: #f5d9a8;
+    --blue: #1a5fa8;
+    --blue-bg: #edf4fd;
+    --blue-border: #bdd6f5;
+    --green: #2d6a1f;
+    --green-bg: #edf6e8;
+    --green-border: #b8dda8;
+    --accent: #1a1916;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* TOP NAV */
+  .topbar {
+    background: var(--text);
+    color: #fff;
+    padding: 0 2rem;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-logo { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #fff; }
+  .topbar-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
+  .topbar-title { font-size: 12px; color: rgba(255,255,255,0.6); font-weight: 400; }
+  .topbar-right { font-size: 11px; color: rgba(255,255,255,0.5); font-family: 'DM Mono', monospace; }
+
+  /* LAYOUT */
+  .page { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* PAGE HEADER */
+  .page-header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  .page-header-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 0.75rem; }
+  .page-title { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .page-subtitle { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 20px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+  .meta-row { display: flex; gap: 20px; }
+  .meta-item { font-size: 12px; color: var(--text3); }
+  .meta-item strong { color: var(--text2); font-weight: 500; }
+
+  /* SECTION */
+  .section { margin-bottom: 2rem; }
+  .section-header { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
+  .section-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); background: var(--surface2); border: 1px solid var(--border); padding: 2px 7px; border-radius: 4px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.01em; text-transform: uppercase; }
+
+  /* KPI GRID */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1.25rem 1rem; position: relative; overflow: hidden; }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi-card.c-gray::before { background: #ccc; }
+  .kpi-card.c-green::before { background: #4caf50; }
+  .kpi-card.c-red::before { background: var(--red); }
+  .kpi-card.c-amber::before { background: #e67e22; }
+  .kpi-label { font-size: 11px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .kpi-val { font-size: 32px; font-weight: 600; letter-spacing: -0.03em; color: var(--text); }
+  .kpi-val.red { color: var(--red); }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-val.green { color: var(--green); }
+  .kpi-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .kpi-badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 4px; margin-top: 6px; }
+  .kpi-badge.up { background: var(--green-bg); color: var(--green); }
+  .kpi-badge.down { background: var(--red-bg); color: var(--red); }
+
+  /* CHARTS ROW */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .chart-card-header { margin-bottom: 1rem; }
+  .chart-card-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chart-card-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* LEGEND */
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-sq { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  /* PROVIDER TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .data-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .bar-bg { background: var(--bg); border-radius: 3px; height: 5px; width: 100%; min-width: 80px; }
+  .bar-fill { height: 5px; border-radius: 3px; }
+  .pct-tag { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text3); }
+
+  /* ROOT CAUSE */
+  .root-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .root-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .root-card.primary { border-color: var(--red-border); background: var(--red-bg); }
+  .root-card.secondary { border-color: var(--amber-border); background: var(--amber-bg); }
+  .root-card.tertiary { border-color: var(--blue-border); background: var(--blue-bg); }
+  .root-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 10px; }
+  .root-tag.primary { background: var(--red); color: #fff; }
+  .root-tag.secondary { background: var(--amber); color: #fff; }
+  .root-tag.tertiary { background: var(--blue); color: #fff; }
+  .root-num { font-size: 36px; font-weight: 600; letter-spacing: -0.04em; margin-bottom: 4px; }
+  .root-num.primary { color: var(--red); }
+  .root-num.secondary { color: var(--amber); }
+  .root-num.tertiary { color: var(--blue); }
+  .root-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .root-desc { font-size: 12px; color: var(--text2); line-height: 1.6; }
+  .code-chip { display: inline-block; font-family: 'DM Mono', monospace; font-size: 10px; background: rgba(0,0,0,0.06); color: var(--text); padding: 1px 5px; border-radius: 3px; margin: 1px 2px; }
+
+  /* IMPACT BOX */
+  .impact-box { background: #fff8f7; border: 1px solid #f5c2bb; border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-top: 1rem; }
+  .impact-box-title { font-size: 12px; font-weight: 600; color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .impact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 10px; }
+  .impact-stat { }
+  .impact-stat-val { font-size: 22px; font-weight: 600; color: var(--red); letter-spacing: -0.02em; }
+  .impact-stat-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .impact-note { font-size: 12px; color: var(--text2); line-height: 1.6; border-top: 1px solid var(--red-border); padding-top: 10px; margin-top: 4px; }
+
+  /* SOLUTIONS */
+  .solutions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sol-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; border-left: 3px solid; }
+  .sol-card.s1 { border-left-color: var(--red); }
+  .sol-card.s2 { border-left-color: #e67e22; }
+  .sol-card.s3 { border-left-color: var(--blue); }
+  .sol-card.s4 { border-left-color: var(--green); }
+  .sol-priority { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); margin-bottom: 6px; }
+  .sol-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .sol-desc { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  /* CPT TABLE */
+  .full-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .missing-table-wrap { max-height: 320px; overflow-y: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .missing-table-wrap::-webkit-scrollbar { width: 6px; }
+  .missing-table-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* FOOTER */
+  .footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .footer-left { font-size: 11px; color: var(--text3); }
+  .footer-right { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+  /* FADE-IN ANIMATION */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .kpi-card, .chart-card, .root-card, .sol-card, .full-card, .impact-box { animation: fadeUp 0.4s ease both; }
+  .kpi-card:nth-child(1) { animation-delay: 0.05s; }
+  .kpi-card:nth-child(2) { animation-delay: 0.1s; }
+  .kpi-card:nth-child(3) { animation-delay: 0.15s; }
+  .kpi-card:nth-child(4) { animation-delay: 0.2s; }
+
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .root-grid { grid-template-columns: 1fr; }
+    .solutions-grid { grid-template-columns: 1fr; }
+    .impact-grid { grid-template-columns: 1fr 1fr; }
+    .page-header-top { flex-direction: column; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-left">
+    <span class="topbar-logo">AUGMEDIX</span>
+    <div class="topbar-sep"></div>
+    <span class="topbar-title">RCM Operations &mdash; Closed Encounters Analysis</span>
+  </div>
+  <div class="topbar-right">Jul &ndash; Sep 2024</div>
+</nav>
+
+<div class="page">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-header-top">
+      <div>
+        <div class="page-title">Import Gap Analysis</div>
+        <div class="page-subtitle">EHR Closed Encounters vs. Normandy DB &mdash; Identifying missing encounters &amp; root causes</div>
+      </div>
+      <div class="status-pill"><span class="status-dot"></span>282 encounters unresolved</div>
+    </div>
+    <div class="meta-row">
+      <div class="meta-item"><strong>Period:</strong> July 1 – September 30, 2024</div>
+      <div class="meta-item"><strong>Data source:</strong> Sample EHR &amp; Normandy DB exports</div>
+      <div class="meta-item"><strong>Analysis:</strong> RCM Operations Analyst</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: KPIs -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <span class="section-title">Executive Summary</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card c-gray">
+        <div class="kpi-label">EHR Encounters</div>
+        <div class="kpi-val">6,612</div>
+        <div class="kpi-sub">Closed in client EHR</div>
+        <div class="kpi-badge up">Source of truth</div>
+      </div>
+      <div class="kpi-card c-green">
+        <div class="kpi-label">Successfully Imported</div>
+        <div class="kpi-val green">6,330</div>
+        <div class="kpi-sub">Present in Normandy DB</div>
+        <div class="kpi-badge up">95.7% import rate</div>
+      </div>
+      <div class="kpi-card c-red">
+        <div class="kpi-label">Missing Encounters</div>
+        <div class="kpi-val red">282</div>
+        <div class="kpi-sub">In EHR but not in DB</div>
+        <div class="kpi-badge down">4.3% gap</div>
+      </div>
+      <div class="kpi-card c-amber">
+        <div class="kpi-label">Revenue at Risk</div>
+        <div class="kpi-val amber">$42K+</div>
+        <div class="kpi-sub">~$150 avg per encounter</div>
+        <div class="kpi-badge down">Q3 2024 only</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: CHARTS -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <span class="section-title">Missing Encounters — Breakdown</span>
+    </div>
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div class="chart-card-title">By root cause</div>
+          <div class="chart-card-sub">Three distinct failure categories identified</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-sq" style="background:#c0392b"></span>Invalid CPT codes (141)</div>
+          <div class="legend-item"><span class="legend-sq" style="background:#e67e22"></span>Invalid + 7-CPT cap (64)</div>
+          <div class="legend-item"><span class="legend-sq" style="background:#1a5fa8"></span>Partial sync gap (77)</div>
+        </div>
+        <div style="position:relative;height:220px;">
+          <canvas id="donutChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div class="chart-card-title">By month — trend worsening</div>
+          <div class="chart-card-sub">Gap grew 71% from July to September</div>
+        </div>
+        <div style="position:relative;height:260px;">
+          <canvas id="monthBar"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: PROVIDER TABLE -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <span class="section-title">Missing Encounters by Provider</span>
+    </div>
+    <div class="full-card">
+      <div class="chart-card-header">
+        <div class="chart-card-title">Provider-level breakdown</div>
+        <div class="chart-card-sub">Aiden King accounts for 33.7% of all missing encounters</div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Missing</th>
+            <th>% of Total Missing</th>
+            <th>Volume</th>
+            <th>Primary Issue</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Aiden King</strong></td>
+            <td>95</td>
+            <td><span class="pct-tag">33.7%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:100%;background:#c0392b"></div></div></td>
+            <td><span style="font-size:11px;color:var(--red)">Invalid CPT + 7-code cap</span></td>
+          </tr>
+          <tr>
+            <td><strong>Noah Lee</strong></td>
+            <td>52</td>
+            <td><span class="pct-tag">18.4%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:55%;background:#e67e22"></div></div></td>
+            <td><span style="font-size:11px;color:var(--amber)">Invalid CPT codes</span></td>
+          </tr>
+          <tr>
+            <td><strong>Sebastian Miller</strong></td>
+            <td>37</td>
+            <td><span class="pct-tag">13.1%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:39%;background:#e67e22"></div></div></td>
+            <td><span style="font-size:11px;color:var(--amber)">Invalid CPT codes</span></td>
+          </tr>
+          <tr>
+            <td><strong>Liam Young</strong></td>
+            <td>36</td>
+            <td><span class="pct-tag">12.8%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:38%;background:#1a5fa8"></div></div></td>
+            <td><span style="font-size:11px;color:var(--blue)">Partial sync gap</span></td>
+          </tr>
+          <tr>
+            <td><strong>Charlotte Williams</strong></td>
+            <td>20</td>
+            <td><span class="pct-tag">7.1%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:21%;background:#1a5fa8"></div></div></td>
+            <td><span style="font-size:11px;color:var(--blue)">Partial sync gap</span></td>
+          </tr>
+          <tr>
+            <td><strong>Sebastian Martinez</strong></td>
+            <td>19</td>
+            <td><span class="pct-tag">6.7%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:20%;background:#888"></div></div></td>
+            <td><span style="font-size:11px;color:var(--text3)">Mixed</span></td>
+          </tr>
+          <tr>
+            <td><strong>Elijah Johnson</strong></td>
+            <td>10</td>
+            <td><span class="pct-tag">3.5%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:11%;background:#888"></div></div></td>
+            <td><span style="font-size:11px;color:var(--text3)">Mixed</span></td>
+          </tr>
+          <tr>
+            <td><strong>Julian Lee</strong></td>
+            <td>13</td>
+            <td><span class="pct-tag">4.6%</span></td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:14%;background:#888"></div></div></td>
+            <td><span style="font-size:11px;color:var(--text3)">Partial sync gap</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 4: ROOT CAUSE -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <span class="section-title">Root Cause Analysis</span>
+    </div>
+    <div class="root-grid">
+      <div class="root-card primary">
+        <span class="root-tag primary">Root Cause 1</span>
+        <div class="root-num primary">141</div>
+        <div class="root-title">Invalid / Non-Standard CPT Codes</div>
+        <div class="root-desc">
+          Encounters contain placeholder or internal codes unrecognized by the Normandy import engine. The system rejects the <em>entire encounter</em> if even one CPT code is invalid.<br><br>
+          Invalid codes found:<br>
+          <span class="code-chip">NORCM</span><span class="code-chip">SP</span><span class="code-chip">SP90</span><span class="code-chip">SP$90</span><span class="code-chip">TOS</span><span class="code-chip">TOS115</span><span class="code-chip">1</span><br><br>
+          <strong>NORCM</strong> alone appeared 203 times, suggesting a systemic EHR data entry issue — likely a default code used when no valid CPT is assigned at encounter close.
+        </div>
+      </div>
+      <div class="root-card secondary">
+        <span class="root-tag secondary">Root Cause 2</span>
+        <div class="root-num secondary">64</div>
+        <div class="root-title">7 CPT Codes — System Cap Exceeded</div>
+        <div class="root-desc">
+          Normandy DB enforces a hard limit of <strong>6 CPT codes per encounter</strong>. Evidence:<br><br>
+          &bull; Only 2 of 6,330 imported encounters have 7 codes<br>
+          &bull; 64 missing encounters have exactly 7 codes<br><br>
+          These encounters also contain invalid CPT codes — both issues apply simultaneously. The cap likely triggers an import rejection before the invalid code check even runs.
+        </div>
+      </div>
+      <div class="root-card tertiary">
+        <span class="root-tag tertiary">Root Cause 3</span>
+        <div class="root-num tertiary">77</div>
+        <div class="root-title">Partial Import / Sync Gap</div>
+        <div class="root-desc">
+          These encounters have <em>valid CPT codes</em> and ≤6 codes per encounter, yet are absent from the DB.<br><br>
+          Key finding: 67 of 77 patients exist in the DB under the same provider — just not on these specific dates. This indicates an <strong>incomplete import job</strong> or selective sync window, not a data quality issue in the EHR.
+        </div>
+      </div>
+    </div>
+
+    <!-- BUSINESS IMPACT -->
+    <div class="impact-box">
+      <div class="impact-box-title">Business Impact</div>
+      <div class="impact-grid">
+        <div class="impact-stat">
+          <div class="impact-stat-val">282</div>
+          <div class="impact-stat-label">Unbilled encounters (Q3 2024)</div>
+        </div>
+        <div class="impact-stat">
+          <div class="impact-stat-val">$42,300</div>
+          <div class="impact-stat-label">Est. revenue at risk this quarter</div>
+        </div>
+        <div class="impact-stat">
+          <div class="impact-stat-val">$169,200</div>
+          <div class="impact-stat-label">Projected annual leakage if unresolved</div>
+        </div>
+      </div>
+      <div class="impact-note">
+        <strong>Timely filing risk:</strong> Most payers (Medicare, Medicaid, private insurers) require claims submission within 90–365 days of the date of service. Encounters from July 2024 are already approaching the 90-day mark for some payers. If not re-submitted promptly, these claims may be permanently uncollectable, resulting in a full write-off. Immediate action is required for the 65 July encounters.
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 5: CPT CODE CHART -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <span class="section-title">CPT Code Distribution — Missing vs. Imported</span>
+    </div>
+    <div class="full-card">
+      <div class="chart-card-header">
+        <div class="chart-card-title">Procedures in missing encounters</div>
+        <div class="chart-card-sub">Invalid codes appear only in missing encounters — never in successfully imported ones</div>
+      </div>
+      <div style="position:relative;height:300px;">
+        <canvas id="cptBar"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: SOLUTIONS -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <span class="section-title">Recommended Solutions</span>
+    </div>
+    <div class="solutions-grid">
+      <div class="sol-card s1">
+        <div class="sol-priority">Immediate — fix at source</div>
+        <div class="sol-title">Standardize CPT codes in the EHR</div>
+        <div class="sol-desc">Work with the client to replace all non-standard codes (NORCM, SP, TOS, etc.) with valid, billable CPT codes before encounter close. Add EHR-level validation rules to block invalid codes at the point of entry. This directly resolves <strong>205 of 282</strong> missing encounters and prevents recurrence.</div>
+      </div>
+      <div class="sol-card s2">
+        <div class="sol-priority">Short-term — system configuration</div>
+        <div class="sol-title">Address the 7 CPT code cap in Normandy</div>
+        <div class="sol-desc">Confirm whether Normandy enforces a 6-code limit. If confirmed, either increase the cap or implement logic to split encounters exceeding 6 CPT codes into linked records, preserving all billable services. This resolves the <strong>64 encounters</strong> flagged for exceeding the limit.</div>
+      </div>
+      <div class="sol-card s3">
+        <div class="sol-priority">Short-term — data recovery</div>
+        <div class="sol-title">Re-import the 77 clean missing encounters</div>
+        <div class="sol-desc">These 77 encounters have valid codes and no structural issues. A targeted re-import job for these specific patient-provider-date combinations should recover this revenue with minimal effort. Prioritize the <strong>22 July encounters</strong> due to timely filing risk.</div>
+      </div>
+      <div class="sol-card s4">
+        <div class="sol-priority">Ongoing — process improvement</div>
+        <div class="sol-title">Automated daily reconciliation check</div>
+        <div class="sol-desc">Build a scheduled job that compares EHR closed encounters against DB imports daily or weekly. Alert the operations team when the gap exceeds a threshold (e.g., &gt;1%). This prevents future accumulation of billing gaps and enables early intervention before timely filing deadlines are missed.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-left">Augmedix RCM Operations &mdash; Closed Encounters Import Gap Analysis &mdash; Q3 2024</div>
+    <div class="footer-right">Generated: April 2026</div>
+  </div>
+
+</div>
+
+<script>
+  Chart.defaults.font.family = "'DM Sans', sans-serif";
+  Chart.defaults.color = '#9e9c93';
+
+  const gridColor = 'rgba(0,0,0,0.05)';
+
+  // DONUT
+  new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Invalid CPT codes', 'Invalid + 7-CPT cap', 'Partial sync gap'],
+      datasets: [{
+        data: [141, 64, 77],
+        backgroundColor: ['#c0392b', '#e67e22', '#1a5fa8'],
+        borderWidth: 3,
+        borderColor: '#ffffff',
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.raw} (${Math.round(ctx.raw / 282 * 100)}%)`
+          }
+        }
+      }
+    }
+  });
+
+  // MONTH BAR
+  new Chart(document.getElementById('monthBar'), {
+    type: 'bar',
+    data: {
+      labels: ['July 2024', 'August 2024', 'September 2024'],
+      datasets: [{
+        label: 'Missing encounters',
+        data: [65, 106, 111],
+        backgroundColor: ['#f5c2bb', '#e88a80', '#c0392b'],
+        borderRadius: 5,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: ctx => ` ${ctx.raw} missing encounters` }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: {
+          grid: { color: gridColor },
+          ticks: { font: { size: 11 }, stepSize: 20 },
+          beginAtZero: true,
+          max: 130
+        }
+      }
+    }
+  });
+
+  // CPT BAR
+  new Chart(document.getElementById('cptBar'), {
+    type: 'bar',
+    data: {
+      labels: ['97140', '97110', 'NORCM*', '97112', '97010', '97014', 'SP/SP90*', 'TOS*', '97035', 'G0283'],
+      datasets: [
+        {
+          label: 'Missing encounters',
+          data: [258, 225, 203, 200, 178, 101, 69, 62, 23, 19],
+          backgroundColor: '#f5c2bb',
+          borderColor: '#c0392b',
+          borderWidth: 1,
+          borderRadius: 3
+        },
+        {
+          label: 'Imported (top codes)',
+          data: [6007, 5342, 0, 4638, 4594, 1742, 0, 0, 215, 736],
+          backgroundColor: '#bdd6f5',
+          borderColor: '#1a5fa8',
+          borderWidth: 1,
+          borderRadius: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: { font: { size: 11 }, boxWidth: 12, boxHeight: 8, padding: 12 }
+        },
+        tooltip: {
+          callbacks: {
+            footer: (items) => {
+              const label = items[0]?.label;
+              if (label && label.includes('*')) return '* Non-standard / invalid code';
+              return '';
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 }, maxRotation: 30 } },
+        y: { grid: { color: gridColor }, ticks: { font: { size: 10 } }, beginAtZero: true }
+      }
+    }
+  });
+</script>
+</body>
+</html>
